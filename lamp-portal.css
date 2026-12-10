@@ -1,0 +1,413 @@
+/* ==========================================================================
+   GENIE CAGE — Hyperrealistic 3D Space Genie Lamp Portal & Smoke Reveal
+   Zero External Dependencies · Midnight Emerald / Lamp Teal / Molten Brass
+   ========================================================================== */
+
+html.lamp-portal-locked,
+body.lamp-portal-locked {
+  overflow: hidden !important;
+  height: 100% !important;
+  overscroll-behavior: none;
+}
+
+.lamp-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: #030608;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  opacity: 1;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lamp-portal.is-hidden {
+  display: none;
+  pointer-events: none;
+}
+
+.lamp-portal.is-revealing {
+  pointer-events: none;
+}
+
+.lamp-portal.is-fading-bg {
+  background: transparent;
+}
+
+/* Primary 3D WebGL Lamp + Cosmic Space Canvas */
+.lamp-gl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.45s ease;
+}
+
+.lamp-gl-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.lamp-portal.is-fading-bg .lamp-gl-canvas {
+  opacity: 0;
+}
+
+/* Fallback Hero Render (if WebGL is unavailable on a device) */
+.lamp-fallback[hidden] {
+  display: none !important;
+}
+
+.lamp-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 48%, #071413 0%, #030608 72%);
+}
+
+.lamp-fallback img {
+  width: min(78vmin, 580px);
+  height: auto;
+  -webkit-mask-image: radial-gradient(circle, #000 54%, transparent 96%);
+  mask-image: radial-gradient(circle, #000 54%, transparent 96%);
+  filter: drop-shadow(0 0 60px rgba(45, 212, 168, 0.22));
+  animation: lampFloatFallback 5.2s ease-in-out infinite;
+  cursor: pointer;
+}
+
+@keyframes lampFloatFallback {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-10px) scale(1.015); }
+}
+
+/* Volumetric Genie Cage Smoke VFX Overlay (stays visible during reveal) */
+.lamp-smoke-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9100;
+  pointer-events: none;
+  display: block;
+}
+
+.lamp-smoke-canvas.is-hidden {
+  display: none;
+}
+
+/* Subtle Vignette for Cinema Depth */
+.lamp-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 66% at 50% 48%, transparent 45%, rgba(2, 5, 7, 0.72) 100%);
+  transition: opacity 0.4s ease;
+}
+
+.lamp-portal.is-fading-bg .lamp-vignette {
+  opacity: 0;
+}
+
+/* Whisper-Quiet Floating HUD */
+.lamp-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(18px, 3.2vw, 34px) clamp(20px, 3.8vw, 44px);
+  transition: opacity 0.4s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lamp-portal.is-summoning .lamp-hud,
+.lamp-portal.is-fading-bg .lamp-hud {
+  opacity: 0;
+  transform: scale(1.02);
+}
+
+.lamp-hud-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lamp-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.lamp-brand-crest {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: #E5A93C;
+  filter: drop-shadow(0 0 12px rgba(229, 169, 60, 0.28));
+}
+
+.lamp-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lamp-brand-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #F0F5F4;
+  line-height: 1.1;
+}
+
+.lamp-brand-sub {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  color: rgba(198, 213, 215, 0.66);
+  text-transform: uppercase;
+}
+
+.lamp-brand-sub span {
+  color: #2DD4A8;
+}
+
+.lamp-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.lamp-event-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(229, 169, 60, 0.88);
+  background: rgba(15, 23, 25, 0.56);
+  border: 1px solid rgba(229, 169, 60, 0.22);
+  padding: 6px 12px;
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.lamp-skip-btn {
+  appearance: none;
+  background: rgba(15, 23, 25, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(240, 245, 244, 0.72);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.lamp-skip-btn:hover {
+  color: #F0F5F4;
+  border-color: rgba(45, 212, 168, 0.45);
+  background: rgba(20, 35, 36, 0.78);
+}
+
+/* Bottom Interactive Prompt & Controls */
+.lamp-hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+}
+
+.lamp-event-headline {
+  font-family: var(--font-display);
+  font-size: clamp(0.86rem, 1.5vw, 1.02rem);
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(240, 245, 244, 0.78);
+  margin: 0;
+}
+
+.lamp-event-headline strong {
+  color: #E5A93C;
+  font-weight: 600;
+}
+
+.lamp-cta-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(9, 17, 19, 0.66);
+  border: 1px solid rgba(45, 212, 168, 0.28);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.lamp-cta-pill:hover {
+  border-color: rgba(229, 169, 60, 0.52);
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.62),
+    0 0 24px rgba(45, 212, 168, 0.16);
+  transform: translateY(-1px);
+}
+
+.lamp-cta-cue {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #F0F5F4;
+}
+
+.lamp-cta-cue em {
+  font-style: normal;
+  color: #2DD4A8;
+  font-weight: 600;
+}
+
+.lamp-cta-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(229, 169, 60, 0.68);
+}
+
+.lamp-micro-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(137, 160, 163, 0.64);
+  pointer-events: auto;
+}
+
+.lamp-micro-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: rgba(137, 160, 163, 0.72);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.lamp-micro-btn:hover {
+  color: #E5A93C;
+}
+
+/* Smooth App Entrance from Behind the Smoke */
+body.lamp-portal-locked .topbar,
+body.lamp-portal-locked .page-shell,
+body.lamp-portal-locked .site-footer {
+  opacity: 0;
+  transform: translateY(14px) scale(0.992);
+}
+
+body.lamp-revealed .topbar,
+body.lamp-revealed .page-shell,
+body.lamp-revealed .site-footer {
+  animation: genieAppUnveil 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes genieAppUnveil {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.992);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Topbar "Summon Lamp" Replay Button inside Main App */
+.lamp-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 169, 60, 0.30);
+  background: var(--brass-soft);
+  color: var(--brass);
+  font-family: var(--font-mono);
+  font-size: 0.70rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.lamp-replay-btn:hover {
+  border-color: var(--brass);
+  background: rgba(229, 169, 60, 0.20);
+  transform: translateY(-1px);
+}
+
+.lamp-replay-btn svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 680px) {
+  .lamp-event-tag {
+    display: none;
+  }
+
+  .lamp-cta-pill {
+    padding: 9px 15px;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .lamp-cta-cue {
+    font-size: 0.66rem;
+    letter-spacing: 0.11em;
+  }
+
+  .lamp-replay-btn span {
+    display: none;
+  }
+
+  .lamp-replay-btn {
+    padding: 0 10px;
+  }
+}
