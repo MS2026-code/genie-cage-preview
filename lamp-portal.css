@@ -326,7 +326,103 @@ body.lamp-portal-locked {
 }
 
 .lamp-micro-btn:hover {
-  color: #E5A93C;
+  color: var(--lp-accent-2, #E5A93C);
+}
+
+/* Per-Theme Portal Accent System */
+.lamp-portal[data-lamp-theme="cosmic"] {
+  --lp-accent-1: #2DD4A8;
+  --lp-accent-2: #E5A93C;
+  --lp-pill-border: rgba(45, 212, 168, 0.30);
+  --lp-tag-border: rgba(229, 169, 60, 0.26);
+  --lp-glow: rgba(45, 212, 168, 0.18);
+}
+
+.lamp-portal[data-lamp-theme="forge"] {
+  --lp-accent-1: #FF6B2B;
+  --lp-accent-2: #F43F5E;
+  --lp-pill-border: rgba(244, 63, 94, 0.36);
+  --lp-tag-border: rgba(255, 107, 43, 0.32);
+  --lp-glow: rgba(244, 63, 94, 0.22);
+}
+
+.lamp-portal[data-lamp-theme="lunar"] {
+  --lp-accent-1: #38BDF8;
+  --lp-accent-2: #E2E8F0;
+  --lp-pill-border: rgba(56, 189, 248, 0.34);
+  --lp-tag-border: rgba(226, 232, 240, 0.26);
+  --lp-glow: rgba(56, 189, 248, 0.20);
+}
+
+.lamp-portal .lamp-brand-crest {
+  color: var(--lp-accent-2, #E5A93C);
+  filter: drop-shadow(0 0 12px var(--lp-glow, rgba(229, 169, 60, 0.28)));
+}
+
+.lamp-portal .lamp-brand-sub span,
+.lamp-portal .lamp-cta-cue em {
+  color: var(--lp-accent-1, #2DD4A8);
+}
+
+.lamp-portal .lamp-event-tag {
+  color: var(--lp-accent-2, #E5A93C);
+  border-color: var(--lp-tag-border, rgba(229, 169, 60, 0.22));
+}
+
+.lamp-portal .lamp-event-headline strong {
+  color: var(--lp-accent-2, #E5A93C);
+}
+
+.lamp-portal .lamp-cta-pill {
+  border-color: var(--lp-pill-border, rgba(45, 212, 168, 0.28));
+}
+
+.lamp-portal .lamp-cta-sep {
+  background: var(--lp-accent-2, #E5A93C);
+}
+
+/* Sleek Concept Theme Switcher (hidden when ?lock=1) */
+.lamp-theme-switcher {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 13, 16, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.lamp-theme-switcher[hidden] {
+  display: none !important;
+}
+
+.lamp-theme-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(210, 224, 228, 0.64);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.lamp-theme-btn:hover {
+  color: #F4F8F9;
+}
+
+.lamp-theme-btn.is-active {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--lp-pill-border, rgba(45, 212, 168, 0.42));
 }
 
 /* Smooth App Entrance from Behind the Smoke */

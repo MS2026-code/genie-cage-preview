@@ -19,7 +19,7 @@
 </head>
 <body>
   <!-- Full-Screen 3D Cosmic Genie Lamp Portal (Friends Weekend Beta) -->
-  <section class="lamp-portal" id="lamp-portal" aria-label="Genie Cage 3D Lamp Intro">
+  <section class="lamp-portal" id="lamp-portal" data-lamp-theme="cosmic" aria-label="Genie Cage 3D Lamp Intro">
     <canvas id="lamp-gl-canvas" class="lamp-gl-canvas" aria-label="Interactive 3D Genie Lamp — drag to rotate on all axes, double-click to reveal UFC 335 picks"></canvas>
     <div id="lamp-fallback" class="lamp-fallback" hidden>
       <img src="assets/genie-lamp-hero.jpg" alt="Hyperrealistic antique brass Persian astrolabe Genie Lamp floating in cosmic space" />
@@ -53,18 +53,23 @@
       </div>
 
       <div class="lamp-hud-bottom">
+        <div class="lamp-theme-switcher" id="lamp-theme-switcher" role="tablist" aria-label="Lamp Theme">
+          <button type="button" class="lamp-theme-btn is-active" data-theme-id="cosmic" role="tab" aria-selected="true">Cosmic Brass</button>
+          <button type="button" class="lamp-theme-btn" data-theme-id="forge" role="tab" aria-selected="false">Octagon Forge</button>
+          <button type="button" class="lamp-theme-btn" data-theme-id="lunar" role="tab" aria-selected="false">Lunar Marble</button>
+        </div>
         <p class="lamp-event-headline">UFC 335 <strong>Oliveira vs. Lopes</strong></p>
         <button type="button" id="lamp-cta-pill" class="lamp-cta-pill" aria-label="Double-click the lamp or click here to reveal UFC 335 picks">
           <span class="lamp-cta-cue">Drag to Rotate 360°</span>
           <span class="lamp-cta-sep" aria-hidden="true"></span>
-          <span class="lamp-cta-cue"><em>Double-Click Lamp</em> to Reveal Picks</span>
+          <span class="lamp-cta-cue"><em>Double-Tap Lamp</em> to Reveal Picks</span>
         </button>
         <div class="lamp-micro-controls">
           <button type="button" id="lamp-reset-btn" class="lamp-micro-btn">Reset Angle</button>
           <span aria-hidden="true">·</span>
           <button type="button" id="lamp-sound-btn" class="lamp-micro-btn">Sound: On</button>
           <span aria-hidden="true">·</span>
-          <span>Scroll / Pinch to Zoom</span>
+          <span>Pinch / Scroll to Zoom</span>
         </div>
       </div>
     </div>

@@ -14,6 +14,97 @@
     window.location.hash === '#ledger' ||
     window.location.hash === '#spec';
 
+  const THEMES = {
+    cosmic: {
+      id: 'cosmic',
+      mode: 0.0,
+      label: 'Cosmic Brass',
+      brassUrl: 'assets/lamp-brass-albedo.jpg',
+      astroUrl: 'assets/lamp-astrolabe-band.jpg',
+      envUrl: 'assets/cosmic-space-env.jpg',
+      plumeUrl: 'assets/genie-smoke-plume.jpg',
+      wispUrl: 'assets/genie-smoke-wisp.jpg',
+      brassFallback: [186, 144, 68],
+      astroFallback: [192, 152, 74],
+      envFallback: [6, 14, 16],
+      darkBodyBase: [0.03, 0.08, 0.075],
+      darkBodyScale: [0.48, 0.68, 0.62],
+      clearCol: [0.012, 0.024, 0.032],
+      glowCore: '255, 224, 145',
+      glowOuter: '45, 212, 168',
+      shock1: '45, 212, 168',
+      shock2: '229, 169, 60',
+      veil0: '11, 44, 39',
+      veil1: '7, 22, 22',
+      veil2: '4, 11, 12',
+      emberA: '245, 194, 88',
+      emberB: '64, 232, 186',
+      audioFreqs: [220, 329.63, 440, 659.25],
+      audioBandStart: 160,
+      audioBandPeak: 1150,
+    },
+    forge: {
+      id: 'forge',
+      mode: 1.0,
+      label: 'Octagon Forge',
+      brassUrl: 'assets/lamp-damascus-albedo.jpg',
+      astroUrl: 'assets/lamp-damascus-albedo.jpg',
+      envUrl: 'assets/arena-spotlight-env.jpg',
+      plumeUrl: 'assets/smoke-crimson-ember.jpg',
+      wispUrl: 'assets/smoke-crimson-ember.jpg',
+      brassFallback: [36, 32, 34],
+      astroFallback: [44, 36, 38],
+      envFallback: [14, 8, 10],
+      darkBodyBase: [0.07, 0.022, 0.024],
+      darkBodyScale: [0.76, 0.26, 0.18],
+      clearCol: [0.024, 0.014, 0.018],
+      glowCore: '255, 196, 118',
+      glowOuter: '244, 63, 94',
+      shock1: '244, 63, 94',
+      shock2: '255, 122, 41',
+      veil0: '48, 11, 16',
+      veil1: '22, 8, 11',
+      veil2: '10, 5, 7',
+      emberA: '255, 138, 43',
+      emberB: '244, 63, 94',
+      audioFreqs: [110, 164.81, 220, 293.66],
+      audioBandStart: 95,
+      audioBandPeak: 780,
+    },
+    lunar: {
+      id: 'lunar',
+      mode: 2.0,
+      label: 'Lunar Marble',
+      brassUrl: 'assets/lamp-marble-albedo.jpg',
+      astroUrl: 'assets/lamp-marble-albedo.jpg',
+      envUrl: 'assets/lunar-mist-env.jpg',
+      plumeUrl: 'assets/smoke-sapphire-mist.jpg',
+      wispUrl: 'assets/smoke-sapphire-mist.jpg',
+      brassFallback: [228, 232, 238],
+      astroFallback: [204, 214, 228],
+      envFallback: [5, 11, 24],
+      darkBodyBase: [0.03, 0.065, 0.12],
+      darkBodyScale: [0.58, 0.74, 0.88],
+      clearCol: [0.012, 0.024, 0.052],
+      glowCore: '240, 249, 255',
+      glowOuter: '56, 189, 248',
+      shock1: '56, 189, 248',
+      shock2: '226, 232, 240',
+      veil0: '14, 38, 66',
+      veil1: '8, 20, 38',
+      veil2: '4, 10, 20',
+      emberA: '226, 238, 255',
+      emberB: '56, 189, 248',
+      audioFreqs: [392, 587.33, 783.99, 1174.66],
+      audioBandStart: 280,
+      audioBandPeak: 1650,
+    },
+  };
+
+  const reqTheme = (params.get('theme') || 'cosmic').toLowerCase();
+  let currentThemeId = THEMES[reqTheme] ? reqTheme : 'cosmic';
+  const lockThemeUi = params.get('lock') === '1';
+
   const portalEl = document.getElementById('lamp-portal');
   const glCanvas = document.getElementById('lamp-gl-canvas');
   const smokeCanvas = document.getElementById('lamp-smoke-canvas');
@@ -23,8 +114,14 @@
   const resetBtn = document.getElementById('lamp-reset-btn');
   const soundBtn = document.getElementById('lamp-sound-btn');
   const replayBtn = document.getElementById('lamp-replay-btn');
+  const themeSwitcherEl = document.getElementById('lamp-theme-switcher');
 
   if (!portalEl || !glCanvas || !smokeCanvas) return;
+
+  portalEl.setAttribute('data-lamp-theme', currentThemeId);
+  if (themeSwitcherEl && lockThemeUi) {
+    themeSwitcherEl.hidden = true;
+  }
 
   // =========================================================================
   // 1. VECTOR, MATRIX & QUATERNION MATH (Zero External Dependencies)
@@ -804,6 +901,7 @@
     uniform float uTime;
     uniform float uEnergy;
     uniform vec3 uSpoutWorld;
+    uniform float uThemeMode;
 
     const float PI = 3.14159265359;
 
@@ -813,37 +911,54 @@
       return vec2(phi / (2.0 * PI) + 0.5, 0.5 - theta / PI);
     }
 
-    // Analytic studio + cosmic reflection map so metallic brass has crisp museum highlights
+    // Analytic studio + theme-specific reflection map
     vec3 sampleEnv(vec3 R, float roughness) {
       vec2 envUV = dirToEquirect(normalize(R));
       vec3 spaceCol = texture2D(uEnvTex, envUV).rgb * 1.45;
 
-      // Overhead warm amber studio softbox reflection ribbon
       vec3 keyDir = normalize(vec3(0.45, 0.78, 0.55));
       float keySpec = pow(max(dot(R, keyDir), 0.0001), mix(34.0, 4.0, roughness));
 
-      // Side emerald-teal mystical rim softbox
       vec3 rimDir = normalize(vec3(-0.82, 0.25, -0.45));
       float rimSpec = pow(max(dot(R, rimDir), 0.0001), mix(26.0, 3.5, roughness));
 
-      // Crisp cool silver top kicker ribbon
       vec3 topDir = normalize(vec3(-0.1, 0.95, -0.35));
       float topSpec = pow(max(dot(R, topDir), 0.0001), mix(42.0, 5.0, roughness));
 
-      // Warm golden floor bounce
       vec3 botDir = normalize(vec3(0.15, -0.88, 0.42));
       float botSpec = pow(max(dot(R, botDir), 0.0001), mix(14.0, 2.5, roughness));
 
-      vec3 studio =
-        vec3(1.00, 0.84, 0.52) * keySpec * 1.85 +
-        vec3(0.18, 0.90, 0.72) * rimSpec * (1.25 + uEnergy * 1.6) +
-        vec3(0.84, 0.94, 0.96) * topSpec * 0.95 +
-        vec3(0.72, 0.48, 0.20) * botSpec * 0.42;
+      vec3 keyTint = vec3(1.00, 0.84, 0.52);
+      vec3 rimTint = vec3(0.18, 0.90, 0.72);
+      vec3 topTint = vec3(0.84, 0.94, 0.96);
+      vec3 botTint = vec3(0.72, 0.48, 0.20);
+      vec3 bandTint = vec3(0.22, 0.17, 0.11);
 
-      // Subtle horizon studio wrap band so silhouettes gleam cleanly from every angle
+      if (uThemeMode > 0.5 && uThemeMode < 1.5) {
+        // Octagon Forge: crisp stadium overhead beam + blood-crimson corner rim + fiery bounce
+        keyTint = vec3(1.00, 0.92, 0.82);
+        rimTint = vec3(1.00, 0.24, 0.22);
+        topTint = vec3(1.00, 0.86, 0.72);
+        botTint = vec3(0.86, 0.24, 0.12);
+        bandTint = vec3(0.26, 0.10, 0.08);
+      } else if (uThemeMode >= 1.5) {
+        // Lunar Marble: icy moonlight white + electric sapphire rim + silver frost bounce
+        keyTint = vec3(0.92, 0.96, 1.00);
+        rimTint = vec3(0.22, 0.76, 1.00);
+        topTint = vec3(0.95, 0.98, 1.00);
+        botTint = vec3(0.28, 0.46, 0.72);
+        bandTint = vec3(0.16, 0.22, 0.30);
+      }
+
+      vec3 studio =
+        keyTint * keySpec * 1.85 +
+        rimTint * rimSpec * (1.25 + uEnergy * 1.6) +
+        topTint * topSpec * 1.05 +
+        botTint * botSpec * 0.46;
+
       float bandX = R.y * 2.8 - 0.15;
       float band = exp(-(bandX * bandX));
-      studio += vec3(0.22, 0.17, 0.11) * band;
+      studio += bandTint * band;
 
       return spaceCol + studio;
     }
@@ -893,24 +1008,32 @@
       vec3 T0 = normalize(vTan - N0 * dot(vTan, N0));
       vec3 B0 = cross(N0, T0);
 
-      // Material 4: Pulsing Luminous Emerald-Teal & Molten-Gold Genie Fire Core
+      // Material 4: Pulsing Luminous Genie Fire Core (theme-matched)
       if (vMatId > 3.5) {
         float pulse = 0.78 + 0.22 * sin(uTime * 3.4) + uEnergy * 2.4;
         float fres = pow(max(1.0 - max(dot(N0, V), 0.0), 0.0001), 1.8);
-        vec3 core = mix(vec3(0.18, 0.92, 0.74), vec3(1.0, 0.85, 0.42), fres * 0.65 + uEnergy * 0.35);
+        vec3 coreA = vec3(0.18, 0.92, 0.74);
+        vec3 coreB = vec3(1.00, 0.85, 0.42);
+        if (uThemeMode > 0.5 && uThemeMode < 1.5) {
+          coreA = vec3(1.00, 0.22, 0.18);
+          coreB = vec3(1.00, 0.76, 0.26);
+        } else if (uThemeMode >= 1.5) {
+          coreA = vec3(0.24, 0.82, 1.00);
+          coreB = vec3(0.96, 0.99, 1.00);
+        }
+        vec3 core = mix(coreA, coreB, fres * 0.65 + uEnergy * 0.35);
         vec3 col = acesToneMap(core * (1.9 * pulse));
         gl_FragColor = vec4(pow(max(col, vec3(0.0001)), vec3(1.0 / 2.2)), 1.0);
         return;
       }
 
-      // Sample Genie Cage engraved brass textures + Sobel micro-relief bump normals
+      // Sample theme PBR textures + Sobel micro-relief bump normals
       float eps = 0.0018;
       vec3 texC;
       float hL, hR, hD, hU;
       float bumpStrength = 2.8;
 
       if (vMatId > 0.5 && vMatId < 2.5) {
-        // Astrolabe shoulder (mat=1) or Astrolabe gimbal ring (mat=2)
         texC = texture2D(uAstroTex, vUV).rgb;
         hL = dot(texture2D(uAstroTex, vUV - vec2(eps, 0.0)).rgb, vec3(0.3, 0.6, 0.1));
         hR = dot(texture2D(uAstroTex, vUV + vec2(eps, 0.0)).rgb, vec3(0.3, 0.6, 0.1));
@@ -918,7 +1041,6 @@
         hU = dot(texture2D(uAstroTex, vUV + vec2(0.0, eps)).rgb, vec3(0.3, 0.6, 0.1));
         bumpStrength = vMatId > 1.5 ? 2.4 : 3.2;
       } else {
-        // Filigree hammered antique brass (mat=0) or dark bronze throat (mat=3)
         texC = texture2D(uBrassTex, vUV).rgb;
         hL = dot(texture2D(uBrassTex, vUV - vec2(eps, 0.0)).rgb, vec3(0.3, 0.6, 0.1));
         hR = dot(texture2D(uBrassTex, vUV + vec2(eps, 0.0)).rgb, vec3(0.3, 0.6, 0.1));
@@ -927,40 +1049,114 @@
         bumpStrength = 2.7;
       }
 
+      if (uThemeMode >= 1.5) {
+        bumpStrength *= 0.55; // Silky polished Carrara alabaster marble micro-veins
+      }
+
       vec3 N = normalize(N0 + T0 * ((hL - hR) * bumpStrength) + B0 * ((hD - hU) * bumpStrength));
 
-      // Derive rich antique brass albedo, oxidation patina, roughness & metallic from texture luminance
       float luma = dot(texC, vec3(0.299, 0.587, 0.114));
-      float grooveMask = smoothstep(0.18, 0.56, luma);
-
       vec3 linearTex = pow(max(texC, vec3(0.0001)), vec3(2.1));
-      vec3 patinaCol = vec3(0.045, 0.082, 0.072); // Deep antique emerald-bronze crevice oxidation
-      vec3 burnishedBrass = linearTex * vec3(1.18, 0.96, 0.62);
-      vec3 albedo = mix(patinaCol, burnishedBrass, grooveMask);
 
-      float metallic = mix(0.38, 0.94, grooveMask);
-      float roughness = mix(0.68, 0.21, grooveMask);
+      vec3 albedo;
+      float metallic;
+      float roughness;
+      vec3 surfaceEmissive = vec3(0.0);
 
-      // Dark bronze hollow spout throat interior
+      if (uThemeMode < 0.5) {
+        // THEME 0: Cosmic Brass (Hammered antique Persian gold + emerald patina crevices)
+        float grooveMask = smoothstep(0.18, 0.56, luma);
+        vec3 patinaCol = vec3(0.045, 0.082, 0.072);
+        vec3 burnishedBrass = linearTex * vec3(1.18, 0.96, 0.62);
+        albedo = mix(patinaCol, burnishedBrass, grooveMask);
+        metallic = mix(0.38, 0.94, grooveMask);
+        roughness = mix(0.68, 0.21, grooveMask);
+      } else if (uThemeMode < 1.5) {
+        // THEME 1: Octagon Forge (Forged Black Damascus Steel + Glowing Molten Magma Veins)
+        float magmaMask = smoothstep(0.055, 0.20, texC.r - texC.b) * smoothstep(0.16, 0.44, texC.r);
+        float foldMask = smoothstep(0.10, 0.34, luma);
+        vec3 darkSteel = vec3(0.055, 0.060, 0.068);
+        vec3 brushedSteel = vec3(0.26, 0.27, 0.30) * (0.65 + 0.85 * luma);
+        albedo = mix(darkSteel, brushedSteel, foldMask);
+        metallic = mix(0.72, 0.96, foldMask);
+        roughness = mix(0.52, 0.19, foldMask);
+        if (vMatId > 1.5 && vMatId < 2.5) {
+          // Orbital rings: sleek satin gunmetal titanium with crisp edge glint
+          albedo = vec3(0.22, 0.23, 0.26);
+          metallic = 0.95;
+          roughness = 0.22;
+        }
+        float magmaPulse = 0.90 + 0.30 * sin(uTime * 2.8 + vLocalPos.y * 4.0) + uEnergy * 3.0;
+        surfaceEmissive = vec3(1.85, 0.42, 0.06) * magmaMask * (2.2 * magmaPulse);
+      } else {
+        // THEME 2: Lunar Marble (Polished Pearl Carrara Alabaster + Liquid Platinum + Sapphire Veins)
+        float veinMask = 1.0 - smoothstep(0.60, 0.84, luma);
+        float sapphireMask = smoothstep(0.035, 0.16, texC.b - texC.r);
+        vec3 pearlMarble = mix(vec3(0.76, 0.80, 0.86), vec3(0.95, 0.97, 1.00), smoothstep(0.55, 0.92, luma));
+        vec3 liquidPlatinum = vec3(0.74, 0.80, 0.88);
+        albedo = mix(pearlMarble, liquidPlatinum, veinMask);
+        metallic = mix(0.08, 0.92, veinMask);
+        roughness = mix(0.14, 0.18, veinMask);
+        if (vMatId > 1.5 && vMatId < 2.5) {
+          // Orbital rings: mirror-polished platinum silver
+          albedo = vec3(0.84, 0.90, 0.98);
+          metallic = 0.96;
+          roughness = 0.13;
+        }
+        float icePulse = 0.72 + 0.28 * sin(uTime * 2.4 + vLocalPos.x * 3.0) + uEnergy * 2.2;
+        surfaceEmissive = vec3(0.18, 0.72, 1.20) * sapphireMask * (0.95 * icePulse);
+      }
+
+      // Dark recessed spout throat interior
       if (vMatId > 2.5) {
         albedo *= 0.22;
         metallic = 0.55;
         roughness = 0.58;
+        surfaceEmissive *= 0.2;
       }
 
-      // Direct 4-point cinema lighting
+      // Theme-specific 4-point cinema lighting
+      vec3 l1Col = vec3(3.10, 2.45, 1.55);
+      vec3 l2Col = vec3(0.32, 1.85, 1.48);
+      vec3 l3Col = vec3(1.25, 1.42, 1.52);
+      vec3 l4Col = vec3(0.62, 0.44, 0.20);
+      vec3 spColA = vec3(0.18, 0.95, 0.74);
+      vec3 spColB = vec3(1.00, 0.74, 0.28);
+      vec3 rimColA = vec3(0.18, 0.83, 0.66);
+      vec3 rimColB = vec3(0.95, 0.68, 0.25);
+
+      if (uThemeMode > 0.5 && uThemeMode < 1.5) {
+        l1Col = vec3(3.35, 2.95, 2.50); // Overhead arena spotlight beam
+        l2Col = vec3(2.40, 0.34, 0.26); // Crimson fight-corner rim
+        l3Col = vec3(1.65, 1.35, 1.15);
+        l4Col = vec3(1.15, 0.32, 0.14); // Molten forge under-glow
+        spColA = vec3(1.00, 0.26, 0.16);
+        spColB = vec3(1.00, 0.72, 0.22);
+        rimColA = vec3(0.98, 0.24, 0.24);
+        rimColB = vec3(1.00, 0.52, 0.14);
+      } else if (uThemeMode >= 1.5) {
+        l1Col = vec3(2.55, 2.75, 3.05); // Cool silver moonlight key
+        l2Col = vec3(0.28, 1.55, 2.45); // Electric sapphire rim
+        l3Col = vec3(1.55, 1.72, 2.05);
+        l4Col = vec3(0.28, 0.44, 0.74);
+        spColA = vec3(0.24, 0.82, 1.00);
+        spColB = vec3(0.95, 0.98, 1.00);
+        rimColA = vec3(0.22, 0.76, 1.00);
+        rimColB = vec3(0.86, 0.94, 1.00);
+      }
+
       vec3 Lo = vec3(0.0);
-      Lo += evalLight(N, V, normalize(vec3(2.2, 2.7, 2.9)), vec3(3.1, 2.45, 1.55), albedo, metallic, roughness);
-      Lo += evalLight(N, V, normalize(vec3(-2.6, 1.3, -1.5)), vec3(0.32, 1.85, 1.48) * (1.0 + uEnergy * 1.4), albedo, metallic, roughness);
-      Lo += evalLight(N, V, normalize(vec3(0.1, 3.2, -2.4)), vec3(1.25, 1.42, 1.52), albedo, metallic, roughness);
-      Lo += evalLight(N, V, normalize(vec3(0.0, -2.8, 1.4)), vec3(0.62, 0.44, 0.20), albedo, metallic, roughness);
+      Lo += evalLight(N, V, normalize(vec3(2.2, 2.7, 2.9)), l1Col, albedo, metallic, roughness);
+      Lo += evalLight(N, V, normalize(vec3(-2.6, 1.3, -1.5)), l2Col * (1.0 + uEnergy * 1.4), albedo, metallic, roughness);
+      Lo += evalLight(N, V, normalize(vec3(0.1, 3.2, -2.4)), l3Col, albedo, metallic, roughness);
+      Lo += evalLight(N, V, normalize(vec3(0.0, -2.8, 1.4)), l4Col, albedo, metallic, roughness);
 
       // Local glowing genie fire point light inside the spout opening!
       vec3 toSpout = uSpoutWorld - vWorldPos;
       float spDist = length(toSpout);
       float spAtten = 1.0 / (0.16 + spDist * spDist * 3.8);
       float spPulse = 0.85 + 0.15 * sin(uTime * 3.4) + uEnergy * 3.2;
-      vec3 spCol = mix(vec3(0.18, 0.95, 0.74), vec3(1.0, 0.74, 0.28), uEnergy * 0.45) * 1.65 * spPulse * spAtten;
+      vec3 spCol = mix(spColA, spColB, uEnergy * 0.45) * 1.65 * spPulse * spAtten;
       Lo += evalLight(N, V, normalize(toSpout), spCol, albedo, metallic, roughness);
 
       // Image-Based Lighting (IBL) specular + ambient reflection
@@ -969,18 +1165,18 @@
       vec3 F0 = mix(vec3(0.04), albedo, metallic);
       vec3 F_ibl = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(max(1.0 - NdotV, 0.0001), 5.0);
 
-      vec3 envSpec = sampleEnv(R, roughness) * F_ibl * (0.92 - roughness * 0.45);
-      vec3 envDiff = vec3(0.075, 0.095, 0.085) * albedo * (1.0 - metallic);
+      vec3 envSpec = sampleEnv(R, roughness) * F_ibl * (0.94 - roughness * 0.42);
+      vec3 envDiff = (uThemeMode >= 1.5 ? vec3(0.16, 0.20, 0.28) : vec3(0.075, 0.095, 0.085)) * albedo * (1.0 - metallic);
 
       // Subtle grazing magical edge sheen when rubbing or summoning
       float rimFres = pow(max(1.0 - NdotV, 0.0001), 3.6);
-      vec3 magicRim = mix(vec3(0.18, 0.83, 0.66), vec3(0.95, 0.68, 0.25), 0.32) * rimFres * (0.18 + uEnergy * 1.15);
+      vec3 magicRim = mix(rimColA, rimColB, 0.32) * rimFres * (0.20 + uEnergy * 1.15);
 
-      vec3 color = (Lo + envSpec + envDiff) * mix(0.28, 1.0, vAO) + magicRim;
+      vec3 color = (Lo + envSpec + envDiff) * mix(0.28, 1.0, vAO) + magicRim + surfaceEmissive;
 
-      // Subtle glowing teal bounce inside the recessed throat
+      // Subtle glowing bounce inside the recessed throat
       if (vMatId > 2.5) {
-        color += vec3(0.14, 0.82, 0.64) * (0.34 + uEnergy * 1.6) * spAtten;
+        color += spColA * (0.38 + uEnergy * 1.6) * spAtten;
       }
 
       color = acesToneMap(color);
@@ -989,7 +1185,7 @@
     }
   `;
 
-  // Deep Space Panorama Skybox Shader (subtle 3D cosmic parallax behind the floating lamp!)
+  // Deep Space / Arena Panorama Backdrop Shader (theme-aware)
   const SKY_VS = `
     precision highp float;
     attribute vec2 aQuad;
@@ -1008,24 +1204,53 @@
     uniform float uAspect;
     uniform float uTime;
     uniform float uEnergy;
+    uniform float uThemeMode;
 
     const float PI = 3.14159265359;
 
     void main() {
-      vec3 dir = normalize(vec3(vNDC.x * uAspect * 1.05, vNDC.y * 1.05, -1.0));
-      vec3 rotDir = normalize(uInvRot * dir);
-      float phi = atan(rotDir.z, rotDir.x) + uTime * 0.008;
-      float theta = asin(clamp(rotDir.y, -1.0, 1.0));
-      vec2 uv = vec2(fract(phi / (2.0 * PI) + 0.5), clamp(0.5 - theta / PI, 0.002, 0.998));
-
-      vec3 rawSpace = texture2D(uEnvTex, uv).rgb;
-      vec3 col = pow(max(rawSpace, vec3(0.0001)), vec3(1.38)) * 0.78;
-
-      // Subtle radial depth halo behind the isolated floating lamp
+      vec3 col;
       float r = length(vec2(vNDC.x * uAspect, vNDC.y));
-      float halo = exp(-r * r * 2.2);
-      col += vec3(0.025, 0.115, 0.095) * halo * (0.65 + uEnergy * 2.2);
-      col += vec3(0.14, 0.095, 0.028) * exp(-r * r * 5.2) * (0.20 + uEnergy * 1.8);
+
+      if (uThemeMode > 0.5 && uThemeMode < 1.5) {
+        // Octagon Forge: grounded arena spotlight plate with subtle 3D parallax sway
+        vec2 sway = vec2(uInvRot[2].x, -uInvRot[2].y) * 0.06;
+        vec2 uv = vec2(vNDC.x * 0.5 + 0.5, 0.5 - vNDC.y * 0.5);
+        // Cover-crop 16:9 arena plate cleanly on both portrait iPhone and wide desktop
+        float imgAspect = 16.0 / 9.0;
+        if (uAspect < imgAspect) {
+          float scaleX = uAspect / imgAspect;
+          uv.x = (uv.x - 0.5) * scaleX + 0.5;
+        } else {
+          float scaleY = imgAspect / uAspect;
+          uv.y = (uv.y - 0.5) * scaleY + 0.5;
+        }
+        uv = clamp(uv + sway, vec2(0.01), vec2(0.99));
+        vec3 rawArena = texture2D(uEnvTex, uv).rgb;
+        col = pow(max(rawArena, vec3(0.0001)), vec3(1.18)) * 0.88;
+        float halo = exp(-r * r * 2.0);
+        col += vec3(0.18, 0.03, 0.03) * halo * (0.55 + uEnergy * 2.4);
+        col += vec3(0.22, 0.10, 0.02) * exp(-r * r * 5.0) * (0.20 + uEnergy * 1.8);
+      } else {
+        // Cosmic Brass & Lunar Marble: infinite 3D spherical cosmic skybox
+        vec3 dir = normalize(vec3(vNDC.x * uAspect * 1.05, vNDC.y * 1.05, -1.0));
+        vec3 rotDir = normalize(uInvRot * dir);
+        float phi = atan(rotDir.z, rotDir.x) + uTime * 0.008;
+        float theta = asin(clamp(rotDir.y, -1.0, 1.0));
+        vec2 uv = vec2(fract(phi / (2.0 * PI) + 0.5), clamp(0.5 - theta / PI, 0.002, 0.998));
+
+        vec3 rawSpace = texture2D(uEnvTex, uv).rgb;
+        col = pow(max(rawSpace, vec3(0.0001)), vec3(1.32)) * 0.82;
+
+        float halo = exp(-r * r * 2.2);
+        if (uThemeMode >= 1.5) {
+          col += vec3(0.03, 0.11, 0.22) * halo * (0.75 + uEnergy * 2.4);
+          col += vec3(0.14, 0.18, 0.26) * exp(-r * r * 5.4) * (0.24 + uEnergy * 1.8);
+        } else {
+          col += vec3(0.025, 0.115, 0.095) * halo * (0.65 + uEnergy * 2.2);
+          col += vec3(0.14, 0.095, 0.028) * exp(-r * r * 5.2) * (0.20 + uEnergy * 1.8);
+        }
+      }
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -1093,21 +1318,28 @@
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
+      const th = THEMES[currentThemeId] || THEMES.cosmic;
 
-      // 1. Resonant antique Persian brass shimmer chord
-      [220, 329.63, 440, 659.25].forEach((freq, idx) => {
+      // 1. Theme-specific harmonic chord (Brass / Forge Gong / Crystal Bowl)
+      th.audioFreqs.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(freq * 0.98, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.02, now + 0.45);
+        if (currentThemeId === 'forge') {
+          osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+        } else if (currentThemeId === 'lunar') {
+          osc.type = 'sine';
+        } else {
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        }
+        osc.frequency.setValueAtTime(freq * 0.985, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + 0.45);
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.linearRampToValueAtTime(0.055 / (idx + 1), now + 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.15);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 2.15);
+        osc.stop(now + 2.2);
       });
 
       // 2. Filtered pink-noise volumetric smoke rush
@@ -1128,9 +1360,9 @@
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.Q.setValueAtTime(1.1, now);
-      filter.frequency.setValueAtTime(160, now + 0.15);
-      filter.frequency.exponentialRampToValueAtTime(1150, now + 1.05);
-      filter.frequency.exponentialRampToValueAtTime(240, now + 2.35);
+      filter.frequency.setValueAtTime(th.audioBandStart, now + 0.15);
+      filter.frequency.exponentialRampToValueAtTime(th.audioBandPeak, now + 1.05);
+      filter.frequency.exponentialRampToValueAtTime(th.audioBandStart * 1.4, now + 2.35);
 
       const nGain = ctx.createGain();
       nGain.gain.setValueAtTime(0.0001, now);
@@ -1148,13 +1380,12 @@
   }
 
   // =========================================================================
-  // 5. GENIE CAGE VOLUMETRIC SMOKE VFX ENGINE (Idle Wisps + Full-Screen Eruption)
+  // 5. VOLUMETRIC SMOKE VFX ENGINE (Per-Theme Idle Wisps + Full-Screen Eruption)
   // =========================================================================
   const smokeCtx = smokeCanvas.getContext('2d');
-  const smokeSprites = { plume: null, wisp: null, darkPlume: null };
+  const themeSmokeCache = {};
 
-  // Convert black-background Genie Cage smoke image into silky alpha-extracted sprite
-  function buildSmokeSprite(img, darkBody) {
+  function buildSmokeSprite(img, darkBody, themeSpec) {
     const size = 512;
     const off = document.createElement('canvas');
     off.width = size;
@@ -1164,6 +1395,8 @@
     const id = c.getImageData(0, 0, size, size);
     const d = id.data;
     const half = size * 0.5;
+    const base = themeSpec.darkBodyBase;
+    const scale = themeSpec.darkBodyScale;
 
     for (let y = 0; y < size; y++) {
       const ny = (y - half) / half;
@@ -1179,13 +1412,11 @@
         const a = smoothstep(0.025, 0.36, lum) * edgeFade;
 
         if (darkBody) {
-          // Dense midnight-emerald atmospheric body that completely blankets the screen at peak
-          d[idx] = Math.min(255, Math.round((0.03 + R * 0.48) * 255));
-          d[idx + 1] = Math.min(255, Math.round((0.08 + G * 0.68) * 255));
-          d[idx + 2] = Math.min(255, Math.round((0.075 + B * 0.62) * 255));
+          d[idx] = Math.min(255, Math.round((base[0] + R * scale[0]) * 255));
+          d[idx + 1] = Math.min(255, Math.round((base[1] + G * scale[1]) * 255));
+          d[idx + 2] = Math.min(255, Math.round((base[2] + B * scale[2]) * 255));
           d[idx + 3] = Math.min(255, Math.round(Math.pow(a, 0.72) * 245));
         } else {
-          // Luminous emerald-teal + molten-gold wisps & backlit filaments
           d[idx] = Math.min(255, Math.round(Math.pow(R, 0.85) * 255));
           d[idx + 1] = Math.min(255, Math.round(Math.pow(G, 0.85) * 255));
           d[idx + 2] = Math.min(255, Math.round(Math.pow(B, 0.88) * 255));
@@ -1207,18 +1438,36 @@
     });
   }
 
-  loadImage('assets/genie-smoke-plume.jpg')
-    .then((img) => {
-      smokeSprites.plume = buildSmokeSprite(img, false);
-      smokeSprites.darkPlume = buildSmokeSprite(img, true);
-    })
-    .catch(() => {});
+  function ensureThemeSmoke(themeId) {
+    if (themeSmokeCache[themeId]) return themeSmokeCache[themeId];
+    const spec = THEMES[themeId] || THEMES.cosmic;
+    const entry = { plume: null, wisp: null, darkPlume: null };
+    themeSmokeCache[themeId] = entry;
 
-  loadImage('assets/genie-smoke-wisp.jpg')
-    .then((img) => {
-      smokeSprites.wisp = buildSmokeSprite(img, false);
-    })
-    .catch(() => {});
+    loadImage(spec.plumeUrl)
+      .then((img) => {
+        entry.plume = buildSmokeSprite(img, false, spec);
+        entry.darkPlume = buildSmokeSprite(img, true, spec);
+        if (spec.wispUrl === spec.plumeUrl) {
+          entry.wisp = entry.plume;
+        }
+      })
+      .catch(() => {});
+
+    if (spec.wispUrl !== spec.plumeUrl) {
+      loadImage(spec.wispUrl)
+        .then((img) => {
+          entry.wisp = buildSmokeSprite(img, false, spec);
+        })
+        .catch(() => {});
+    }
+    return entry;
+  }
+
+  ensureThemeSmoke(currentThemeId);
+  setTimeout(() => {
+    Object.keys(THEMES).forEach((id) => ensureThemeSmoke(id));
+  }, 600);
 
   // Particle pools
   const idleWisps = [];
@@ -1704,9 +1953,67 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, starVBO);
       gl.bufferData(gl.ARRAY_BUFFER, starData, gl.STATIC_DRAW);
 
-      brassTex = loadGLTexture('assets/lamp-brass-albedo.jpg', [186, 144, 68], true);
-      astroTex = loadGLTexture('assets/lamp-astrolabe-band.jpg', [192, 152, 74], true);
-      envTex = loadGLTexture('assets/cosmic-space-env.jpg', [6, 14, 16], false);
+      const themeTexCache = {};
+      function ensureThemeTextures(themeId) {
+        if (themeTexCache[themeId]) return themeTexCache[themeId];
+        const spec = THEMES[themeId] || THEMES.cosmic;
+        const bTex = loadGLTexture(spec.brassUrl, spec.brassFallback, true);
+        const aTex =
+          spec.astroUrl === spec.brassUrl
+            ? bTex
+            : loadGLTexture(spec.astroUrl, spec.astroFallback, true);
+        const eTex = loadGLTexture(spec.envUrl, spec.envFallback, false);
+        const entry = { brassTex: bTex, astroTex: aTex, envTex: eTex };
+        themeTexCache[themeId] = entry;
+        return entry;
+      }
+
+      function applyThemeTextures(themeId) {
+        const entry = ensureThemeTextures(themeId);
+        brassTex = entry.brassTex;
+        astroTex = entry.astroTex;
+        envTex = entry.envTex;
+      }
+
+      applyThemeTextures(currentThemeId);
+      setTimeout(() => {
+        Object.keys(THEMES).forEach((id) => ensureThemeTextures(id));
+      }, 450);
+
+      function syncThemeButtons() {
+        if (!themeSwitcherEl) return;
+        themeSwitcherEl.querySelectorAll('.lamp-theme-btn').forEach((btn) => {
+          const active = btn.dataset.themeId === currentThemeId;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      }
+
+      function setLampTheme(themeId) {
+        if (!THEMES[themeId] || themeId === currentThemeId) return;
+        currentThemeId = themeId;
+        portalEl.setAttribute('data-lamp-theme', currentThemeId);
+        applyThemeTextures(currentThemeId);
+        ensureThemeSmoke(currentThemeId);
+        idleWisps.length = 0;
+        embers.length = 0;
+        state.rubEnergy = 0.72; // celebratory flare on theme swap!
+        syncThemeButtons();
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('theme', currentThemeId);
+          window.history.replaceState({}, '', url.toString());
+        } catch {}
+      }
+
+      syncThemeButtons();
+      if (themeSwitcherEl) {
+        themeSwitcherEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('.lamp-theme-btn');
+          if (!btn || state.phase !== 'idle') return;
+          setLampTheme(btn.dataset.themeId);
+        });
+      }
 
       state.glReady = true;
       if (fallbackEl) fallbackEl.hidden = true;
@@ -1735,9 +2042,9 @@
   window.addEventListener('resize', resizeAll);
 
   // =========================================================================
-  // 9. RENDER LOOP (3D PBR Lamp + Volumetric Genie Cage Smoke Overlay)
+  // 9. RENDER LOOP (3D PBR Lamp + Volumetric Smoke Overlay)
   // =========================================================================
-  function bindAndDrawLampMesh(mesh, modelMat, viewProj, camPos, timeSec, energy, spoutWorld) {
+  function bindAndDrawLampMesh(mesh, modelMat, viewProj, camPos, timeSec, energy, spoutWorld, themeMode) {
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
 
@@ -1768,6 +2075,7 @@
     gl.uniform1f(gl.getUniformLocation(lampProg, 'uTime'), timeSec);
     gl.uniform1f(gl.getUniformLocation(lampProg, 'uEnergy'), energy);
     gl.uniform3fv(gl.getUniformLocation(lampProg, 'uSpoutWorld'), spoutWorld);
+    gl.uniform1f(gl.getUniformLocation(lampProg, 'uThemeMode'), themeMode);
 
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   }
@@ -1782,6 +2090,7 @@
     const now = nowMs * 0.001;
     const dt = Math.min(0.05, Math.max(0.001, now - prevTime));
     prevTime = now;
+    const th = THEMES[currentThemeId] || THEMES.cosmic;
 
     // Update summon timeline
     let summonT = 0;
@@ -1790,7 +2099,6 @@
       summonT = now - state.summonStart;
       energy = Math.min(1.6, smoothstep(0.0, 0.55, summonT) * 1.6);
 
-      // Peak dense smoke curtain reached around 1.18s -> silently unveil UFC 335 picks behind the smoke!
       if (state.phase === 'summoning' && summonT >= 1.18) {
         state.phase = 'revealing';
         portalEl.classList.add('is-fading-bg');
@@ -1825,15 +2133,14 @@
         const damp = state.phase === 'summoning' ? 0.992 : Math.pow(0.08, dt);
         state.angVelSpeed *= damp;
       } else if (state.phase === 'idle') {
-        // Ultra-subtle serene zero-gravity drift in space
         const dq = quatFromAxisAngle([0.12, 1.0, 0.04], 0.14 * dt);
         state.quat = quatNorm(quatMul(dq, state.quat));
       }
     }
 
-    // --- PASS 1: 3D WEBGL COSMIC SPACE + SCULPTED GENIE LAMP ---
+    // --- PASS 1: 3D WEBGL SCENE + SCULPTED GENIE LAMP ---
     if (state.glReady && state.phase !== 'revealing') {
-      gl.clearColor(0.012, 0.024, 0.032, 1.0);
+      gl.clearColor(th.clearCol[0], th.clearCol[1], th.clearCol[2], 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       const aspect = state.width / Math.max(1, state.height);
@@ -1847,7 +2154,7 @@
       const view = mat4Translate(-camPos[0], -camPos[1], -camPos[2]);
       const viewProj = mat4Mul(proj, view);
 
-      // A. Cosmic Space Panorama Backdrop (rotates subtly opposite lamp for true deep-space immersion)
+      // A. Cosmic Space / Arena Backdrop
       gl.disable(gl.DEPTH_TEST);
       gl.useProgram(skyProg);
       gl.activeTexture(gl.TEXTURE0);
@@ -1865,6 +2172,7 @@
       gl.uniform1f(gl.getUniformLocation(skyProg, 'uAspect'), aspect);
       gl.uniform1f(gl.getUniformLocation(skyProg, 'uTime'), now);
       gl.uniform1f(gl.getUniformLocation(skyProg, 'uEnergy'), energy);
+      gl.uniform1f(gl.getUniformLocation(skyProg, 'uThemeMode'), th.mode);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, skyVBO);
       const locQuad = gl.getAttribLocation(skyProg, 'aQuad');
@@ -1872,7 +2180,7 @@
       gl.vertexAttribPointer(locQuad, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-      // B. 3D Twinkling Starfield
+      // B. 3D Twinkling Starfield / Arena Dust Motes
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
       gl.useProgram(starProg);
@@ -1882,7 +2190,7 @@
       );
       gl.uniformMatrix4fv(gl.getUniformLocation(starProg, 'uViewProj'), false, mat4Mul(viewProj, starRot));
       gl.uniform1f(gl.getUniformLocation(starProg, 'uTime'), now);
-      gl.uniform1f(gl.getUniformLocation(starProg, 'uDpr'), state.dpr);
+      gl.uniform1f(gl.getUniformLocation(starProg, 'uDpr'), state.dpr * (currentThemeId === 'forge' ? 0.65 : 1.0));
 
       gl.bindBuffer(gl.ARRAY_BUFFER, starVBO);
       const sStride = 8 * 4;
@@ -1901,7 +2209,7 @@
       gl.drawArrays(gl.POINTS, 0, starCount);
       gl.disable(gl.BLEND);
 
-      // C. Sculpted PBR Genie Lamp + Independent Orbiting Celestial Astrolabe Rings
+      // C. Sculpted PBR Genie Lamp + Independent Orbiting Gimbal Rings
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.useProgram(lampProg);
@@ -1916,7 +2224,6 @@
       gl.bindTexture(gl.TEXTURE_2D, envTex);
       gl.uniform1i(gl.getUniformLocation(lampProg, 'uEnvTex'), 2);
 
-      // Subtle weightless zero-G bob + resonant tremor on summon
       const floatY = Math.sin(now * 1.45) * 0.055;
       let shakeX = 0, shakeY = 0;
       if (state.phase === 'summoning') {
@@ -1930,7 +2237,7 @@
         mat4Mul(mat4FromQuat(state.quat), mat4Scale(0.92))
       );
 
-      // Project live 3D spout tip & outward tangent for smoke emission!
+      // Project live 3D spout tip & outward tangent for smoke emission
       const spoutLocal = [-1.54, 0.42, 0.0, 1.0];
       const spoutTipLocal = [-2.12, 0.88, 0.0, 1.0];
       const spoutWorld4 = mat4TransformVec4(lampModel, spoutLocal);
@@ -1953,33 +2260,35 @@
       }
 
       // Draw Main Lamp
-      bindAndDrawLampMesh(lampMesh, lampModel, viewProj, camPos, now, energy, spoutWorld);
+      bindAndDrawLampMesh(lampMesh, lampModel, viewProj, camPos, now, energy, spoutWorld, th.mode);
 
-      // Draw Primary Tilted Celestial Astrolabe Degree Ring (wraps diagonally just like genie_lamp_hero!)
+      // Draw Primary Tilted Gimbal Ring
       const ringSpin = now * (0.28 + energy * 2.4);
       const ring1Local = mat4Mul(
         mat4FromQuat(quatFromAxisAngle([0.62, 0.14, 0.77], 0.92)),
         mat4FromQuat(quatFromAxisAngle([0, 1, 0], ringSpin))
       );
-      bindAndDrawLampMesh(ring1Mesh, mat4Mul(lampModel, ring1Local), viewProj, camPos, now, energy, spoutWorld);
+      bindAndDrawLampMesh(ring1Mesh, mat4Mul(lampModel, ring1Local), viewProj, camPos, now, energy, spoutWorld, th.mode);
 
-      // Draw Secondary Outer Astrolabe Gimbal Ring (counter-rotating gently)
+      // Draw Secondary Outer Gimbal Ring
       const ring2Local = mat4Mul(
         mat4FromQuat(quatFromAxisAngle([-0.55, 0.20, 0.81], 1.12)),
         mat4FromQuat(quatFromAxisAngle([0, 1, 0], -ringSpin * 0.65))
       );
-      bindAndDrawLampMesh(ring2Mesh, mat4Mul(lampModel, ring2Local), viewProj, camPos, now, energy, spoutWorld);
+      bindAndDrawLampMesh(ring2Mesh, mat4Mul(lampModel, ring2Local), viewProj, camPos, now, energy, spoutWorld, th.mode);
     }
 
-    // --- PASS 2: GENIE CAGE VOLUMETRIC SMOKE & EMBER VFX CANVAS ---
-    renderSmokeLayer(dt, now, summonT, energy);
+    // --- PASS 2: VOLUMETRIC SMOKE & EMBER VFX CANVAS ---
+    renderSmokeLayer(dt, now, summonT, energy, th);
   }
 
-  function renderSmokeLayer(dt, now, summonT, energy) {
+  function renderSmokeLayer(dt, now, summonT, energy, th) {
     const W = smokeCanvas.width;
     const H = smokeCanvas.height;
     const dpr = state.dpr;
     smokeCtx.clearRect(0, 0, W, H);
+
+    const smokeSprites = ensureThemeSmoke(th.id);
 
     smokeCtx.save();
     smokeCtx.scale(dpr, dpr);
@@ -1989,13 +2298,13 @@
     const sx = state.spoutScreen[0] * vw;
     const sy = state.spoutScreen[1] * vh;
 
-    // 1. Subtle Idle Mystical Spout Glow + Curling Genie Cage Wisps
+    // 1. Subtle Idle Mystical Spout Glow + Curling Wisps
     if (state.phase === 'idle' || (state.phase === 'summoning' && summonT < 1.05)) {
       const glowRadius = (64 + energy * 165) * (0.94 + 0.06 * Math.sin(now * 3.6));
       const grad = smokeCtx.createRadialGradient(sx, sy, 2, sx, sy, glowRadius);
-      grad.addColorStop(0, `rgba(255, 224, 145, ${0.32 + energy * 0.42})`);
-      grad.addColorStop(0.28, `rgba(45, 212, 168, ${0.24 + energy * 0.34})`);
-      grad.addColorStop(1, 'rgba(45, 212, 168, 0)');
+      grad.addColorStop(0, `rgba(${th.glowCore}, ${0.34 + energy * 0.42})`);
+      grad.addColorStop(0.28, `rgba(${th.glowOuter}, ${0.26 + energy * 0.34})`);
+      grad.addColorStop(1, `rgba(${th.glowOuter}, 0)`);
       smokeCtx.globalCompositeOperation = 'lighter';
       smokeCtx.fillStyle = grad;
       smokeCtx.beginPath();
@@ -2037,7 +2346,7 @@
         const sprite = w.useWisp ? smokeSprites.wisp || smokeSprites.plume : smokeSprites.plume;
         if (sprite) {
           const sz = w.size0 + (w.size1 - w.size0) * p;
-          const alpha = Math.sin(p * Math.PI) * (0.38 + state.rubEnergy * 0.22);
+          const alpha = Math.sin(p * Math.PI) * (0.40 + state.rubEnergy * 0.24);
           smokeCtx.save();
           smokeCtx.translate(w.x, w.y);
           smokeCtx.rotate(w.rot);
@@ -2049,20 +2358,20 @@
       }
     }
 
-    // 2. Shockwave Ring on Double-Click Summon
+    // 2. Shockwave Ring on Double-Tap / Double-Click Summon
     if (state.phase === 'summoning' && summonT < 0.95) {
       const p = summonT / 0.95;
       const maxR = Math.hypot(vw, vh) * 0.72;
       const r = 18 + maxR * (1 - Math.pow(1 - p, 3));
       smokeCtx.save();
       smokeCtx.globalCompositeOperation = 'lighter';
-      smokeCtx.strokeStyle = `rgba(45, 212, 168, ${(1 - p) * 0.65})`;
+      smokeCtx.strokeStyle = `rgba(${th.shock1}, ${(1 - p) * 0.68})`;
       smokeCtx.lineWidth = 3.5 * (1 - p) + 0.5;
       smokeCtx.beginPath();
       smokeCtx.arc(sx, sy, r, 0, Math.PI * 2);
       smokeCtx.stroke();
 
-      smokeCtx.strokeStyle = `rgba(229, 169, 60, ${(1 - p) * 0.48})`;
+      smokeCtx.strokeStyle = `rgba(${th.shock2}, ${(1 - p) * 0.52})`;
       smokeCtx.lineWidth = 2.0 * (1 - p) + 0.4;
       smokeCtx.beginPath();
       smokeCtx.arc(sx, sy, r * 0.82, 0, Math.PI * 2);
@@ -2072,7 +2381,6 @@
 
     // 3. Full-Screen Volumetric Smoke Eruption & Parting Reveal
     if (state.phase === 'summoning' || state.phase === 'revealing') {
-      // Deep atmospheric emerald-obsidian mist veil peaking around 1.05s - 1.42s for 100% seamless transition
       const veilIn = smoothstep(0.62, 1.15, summonT);
       const veilOut = 1 - smoothstep(1.36, 2.22, summonT);
       const veilAlpha = veilIn * veilOut;
@@ -2082,15 +2390,14 @@
           vw * 0.5, vh * 0.5, 20,
           vw * 0.5, vh * 0.5, Math.hypot(vw, vh) * 0.62
         );
-        bgGrad.addColorStop(0, `rgba(11, 44, 39, ${veilAlpha * 0.96})`);
-        bgGrad.addColorStop(0.55, `rgba(7, 22, 22, ${veilAlpha * 0.98})`);
-        bgGrad.addColorStop(1, `rgba(4, 11, 12, ${veilAlpha * 0.98})`);
+        bgGrad.addColorStop(0, `rgba(${th.veil0}, ${veilAlpha * 0.96})`);
+        bgGrad.addColorStop(0.55, `rgba(${th.veil1}, ${veilAlpha * 0.98})`);
+        bgGrad.addColorStop(1, `rgba(${th.veil2}, ${veilAlpha * 0.98})`);
         smokeCtx.globalCompositeOperation = 'source-over';
         smokeCtx.fillStyle = bgGrad;
         smokeCtx.fillRect(0, 0, vw, vh);
       }
 
-      // Draw billowing Genie Cage volumetric smoke clouds (dark dense body first, then luminous teal-gold plumes)
       for (let pass = 0; pass < 2; pass++) {
         for (let i = 0; i < eruptionClouds.length; i++) {
           const c = eruptionClouds[i];
@@ -2105,7 +2412,6 @@
           const partT = smoothstep(1.22, 2.55, summonT);
           const easePart = partT * partT;
 
-          // Position spirals out from spout -> fills full viewport -> parts outward from center
           const swirlAmp = Math.sin(expandT * Math.PI) * c.swirl * (1 - partT);
           const px = c.x0 + (c.tx - c.x0) * easeExp + (c.outX - c.tx) * easePart + Math.cos(t * 2.2 + i) * swirlAmp * 0.25;
           const py = c.y0 + (c.ty - c.y0) * easeExp + (c.outY - c.ty) * easePart + Math.sin(t * 2.0 + i) * swirlAmp * 0.25;
@@ -2133,10 +2439,9 @@
           if (sprite) {
             smokeCtx.drawImage(sprite, -sz * 0.5, -sz * 0.5, sz, sz);
           } else {
-            // Instant fallback soft radial puff if sprite is still decoding
             const fg = smokeCtx.createRadialGradient(0, 0, 0, 0, 0, sz * 0.5);
-            fg.addColorStop(0, isDark ? 'rgba(10,38,34,0.9)' : 'rgba(45,212,168,0.65)');
-            fg.addColorStop(1, 'rgba(7,12,13,0)');
+            fg.addColorStop(0, isDark ? `rgba(${th.veil0}, 0.9)` : `rgba(${th.glowOuter}, 0.65)`);
+            fg.addColorStop(1, `rgba(${th.veil2}, 0)`);
             smokeCtx.fillStyle = fg;
             smokeCtx.beginPath();
             smokeCtx.arc(0, 0, sz * 0.5, 0, Math.PI * 2);
@@ -2147,7 +2452,7 @@
       }
     }
 
-    // 4. Shimmering Molten-Gold & Lamp-Teal Stardust Embers
+    // 4. Shimmering Theme-Matched Embers / Stardust
     smokeCtx.globalCompositeOperation = 'lighter';
     for (let i = embers.length - 1; i >= 0; i--) {
       const m = embers[i];
@@ -2164,8 +2469,8 @@
 
       const alpha = Math.sin(p * Math.PI) * 0.92;
       smokeCtx.fillStyle = m.gold
-        ? `rgba(245, 194, 88, ${alpha})`
-        : `rgba(64, 232, 186, ${alpha})`;
+        ? `rgba(${th.emberA}, ${alpha})`
+        : `rgba(${th.emberB}, ${alpha})`;
       smokeCtx.beginPath();
       smokeCtx.arc(m.x, m.y, m.size * (1 - p * 0.4), 0, Math.PI * 2);
       smokeCtx.fill();
