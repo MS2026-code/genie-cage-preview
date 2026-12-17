@@ -1,5 +1,5 @@
 /* ==========================================================================
-   GENIE CAGE — UFC Model v1
+   GENIE CAGE (by GENIE LABS) — UFC Model v1
    Proprietary Public Analytics Application · Zero External Dependencies
    ========================================================================== */
 (function () {
@@ -334,6 +334,7 @@
       bout.status === 'final' &&
       Boolean(winnerCode) &&
       (winnerCode === bout.fighterA?.code || winnerCode === bout.fighterB?.code);
+    const isNonDecisiveFinal = bout.status === 'final' && !isDecisiveFinal;
     const g = bout.grading || null;
 
     let pickWon = null;
@@ -368,10 +369,16 @@
         : null;
     }
 
+    const ncLabel =
+      bout.final?.status === 'draw'
+        ? 'DRAW'
+        : bout.final?.status === 'no-contest'
+        ? 'NO CONTEST'
+        : (bout.final?.status || 'NO CONTEST').toUpperCase().replace(/-/g, ' ');
     const resultSummary = isDecisiveFinal
       ? `${winnerCode}${bout.final?.method ? ` · ${bout.final.method}` : ''}${bout.final?.round ? ` R${bout.final.round}` : ''}`
-      : bout.status === 'final'
-      ? bout.final?.status?.toUpperCase() || 'NO CONTEST'
+      : isNonDecisiveFinal
+      ? `${ncLabel}${bout.final?.round ? ` · R${bout.final.round}` : ''}`
       : null;
 
     return {
@@ -421,6 +428,7 @@
         execBest,
         execPick,
         isFinal: isDecisiveFinal,
+        isNonDecisiveFinal,
         winnerCode,
         resultSummary,
         pickWon,
@@ -461,7 +469,8 @@
 
     const isCompleted =
       ev.status === 'completed' ||
-      (evBouts.length > 0 && evBouts.every((b) => b.calc.isFinal || b.calc.isAwaiting));
+      (evBouts.length > 0 &&
+        evBouts.every((b) => b.calc.isFinal || b.calc.isNonDecisiveFinal || b.calc.isAwaiting));
     const isNumberedPpv = /^UFC\s+\d+\b/i.test(ev.name || ev.shortTitle || '');
 
     const tagLabel = isCompleted
@@ -532,7 +541,7 @@
         <div class="hero-eyebrow">
           <span class="hero-eyebrow-bar" aria-hidden="true"></span>
           <span>${esc(mainBout.eventShort)} MAIN EVENT · ${esc((mainBout.weightClass || '').toUpperCase())}</span>
-          ${c.isFinal ? `<span class="badge ${c.pickWon ? 'badge--hit' : 'badge--miss'}">${c.pickWon ? '✓ HIT' : '✗ MISS'} · ${esc(c.resultSummary)}</span>` : ''}
+          ${c.isFinal ? `<span class="badge ${c.pickWon ? 'badge--hit' : 'badge--miss'}">${c.pickWon ? '✓ HIT' : '✗ MISS'} · ${esc(c.resultSummary)}</span>` : c.isNonDecisiveFinal ? `<span class="badge badge--muted">VOID · ${esc(c.resultSummary)}</span>` : ''}
         </div>
         <div class="hero-bout-meta">${mainBout.rounds} ROUNDS · ${esc(mainBout.dateLabel || '')}</div>
       </div>
@@ -638,7 +647,7 @@
                     <span class="wl-name">${esc(bc.bestFighter.name)}</span>
                     <span class="badge badge--dog">${bc.bestIsDog ? 'DOG' : 'FAV'}${isModelPick ? ' · PICK' : ''}</span>
                     ${bc.isLowSample ? '<span class="badge badge--sample">Low sample</span>' : ''}
-                    ${bc.isFinal ? `<span class="badge ${bc.valueWon ? 'badge--hit' : 'badge--miss'}">${bc.valueWon ? '✓ WON' : '✗ LOST'}</span>` : ''}
+                    ${bc.isFinal ? `<span class="badge ${bc.valueWon ? 'badge--hit' : 'badge--miss'}">${bc.valueWon ? '✓ WON' : '✗ LOST'}</span>` : bc.isNonDecisiveFinal ? '<span class="badge badge--muted">VOID</span>' : ''}
                   </span>
                   <span class="wl-opp">vs ${esc(bc.bestOpp.name)} · ${esc(bout.weightShort)} · ${esc(bout.cardSlot)}</span>
                 </span>
@@ -765,6 +774,8 @@
       signals.push(
         `<span class="badge ${outcomeHit ? 'badge--hit' : 'badge--miss'}">${outcomeHit ? '✓ HIT' : '✗ MISS'} · ${esc(c.winnerCode)}</span>`
       );
+    } else if (c.isNonDecisiveFinal) {
+      signals.push(`<span class="badge badge--muted">VOID · ${esc(c.resultSummary)}</span>`);
     }
     if (c.isGenieLock) signals.push('<span class="badge badge--lock">✦ GENIE LOCK</span>');
     if (c.isValuePlay) signals.push(`<span class="badge badge--value">${esc(c.valueTag)}</span>`);
@@ -818,7 +829,7 @@
           </div>
 
           <div class="strip-outcome-line">
-            <span>${c.isFinal ? `Official: ${esc(c.resultSummary)}` : `Exp ${fmtNum(bout.expectedRounds, 1)} Rds · ${bout.finishProb}% Finish`}</span>
+            <span>${c.isFinal || c.isNonDecisiveFinal ? `Official: ${esc(c.resultSummary)}` : `Exp ${fmtNum(bout.expectedRounds, 1)} Rds · ${bout.finishProb}% Finish`}</span>
             <span>KO ${bout.methods.ko}% · SUB ${bout.methods.sub}% · DEC ${bout.methods.dec}%</span>
           </div>
         </div>
@@ -949,6 +960,8 @@
       badges.push(
         `<span class="badge ${c.pickWon ? 'badge--hit' : 'badge--miss'}">FINAL: ${esc(c.resultSummary)}</span>`
       );
+    } else if (c.isNonDecisiveFinal) {
+      badges.push(`<span class="badge badge--muted">FINAL: ${esc(c.resultSummary)}</span>`);
     }
     if (c.isGenieLock) badges.push('<span class="badge badge--lock">✦ GENIE LOCK</span>');
     if (c.isValuePlay) badges.push(`<span class="badge badge--value">${esc(c.valueTag)} · ${esc(c.bestFighter.code)} ${fmtSignedEdge(c.bestEdge)}</span>`);
@@ -1109,7 +1122,7 @@
         </h3>
         <article class="oracle-card">
           <div class="oracle-head">
-            <span class="oracle-name">GENIE CAGE · MATCHUP SYNTHESIS</span>
+            <span class="oracle-name">GENIE LABS · MATCHUP SYNTHESIS</span>
             <span class="oracle-prob">${esc(c.pickFighter.code)} ${fmtPct(c.pickProb)} (${probToAmericanOdds(c.pickProb)})</span>
           </div>
           <div class="oracle-meta">KO ${bout.methods.ko}% · SUB ${bout.methods.sub}% · DEC ${bout.methods.dec}% · Exp ${fmtNum(bout.expectedRounds, 1)} Rds · Confidence ${c.confidenceScore}/100</div>
@@ -1519,7 +1532,8 @@
     const ev = getActiveEvent();
     const scoredAll = ALL_BOUTS.filter((b) => !b.calc.isAwaiting);
     const gradedBouts = scoredAll.filter((b) => b.calc.isFinal);
-    const queuedBouts = scoredAll.filter((b) => !b.calc.isFinal);
+    const completedBouts = scoredAll.filter((b) => b.calc.isFinal || b.calc.isNonDecisiveFinal);
+    const queuedBouts = scoredAll.filter((b) => !b.calc.isFinal && !b.calc.isNonDecisiveFinal);
 
     const queuedValuePlays = queuedBouts.filter((b) => b.calc.isValuePlay);
     const queuedAllDogs = queuedValuePlays.length > 0 && queuedValuePlays.every((b) => b.calc.bestIsDog);
@@ -1619,7 +1633,7 @@
     root.innerHTML = `
       <div class="view-header">
         <div>
-          <div class="view-eyebrow">GENIE CAGE · ALPHA TRACKING LEDGER</div>
+          <div class="view-eyebrow">GENIE LABS · ALPHA TRACKING LEDGER</div>
           <h1 class="view-title">STRATEGY LEDGER</h1>
           <p class="view-desc">Early-stage calibration &amp; paper-tracking ledger starting with UFC 335. Simulated returns account for exchange taker fees on a standardized $100 notional per signal while workflows mature.</p>
         </div>
@@ -1682,10 +1696,10 @@
         </div>
       </div>
 
-      ${gradedBouts.length > 0 ? `
+      ${completedBouts.length > 0 ? `
         <div class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">Post-Fight Results Log (${gradedBouts.length} Graded Bouts)</h2>
+            <h2 class="panel-title">Official Results &amp; Graded Ledger (${completedBouts.length} Completed Bouts)</h2>
             <span class="panel-sub">FEE-ADJUSTED $100 STAKE · CLICK ANY ROW FOR TAPE</span>
           </div>
           <div class="table-scroll">
@@ -1703,8 +1717,25 @@
                 </tr>
               </thead>
               <tbody>
-                ${gradedBouts.map((b) => {
+                ${completedBouts.map((b) => {
                   const c = b.calc;
+                  if (c.isNonDecisiveFinal) {
+                    return `
+                      <tr class="is-clickable" data-open-bout="${esc(b.id)}">
+                        <td class="mono text-muted">${esc(b.eventShort)}</td>
+                        <td>
+                          <strong>${esc(b.fighterA.name)}</strong> vs <strong>${esc(b.fighterB.name)}</strong>
+                          <div class="mono text-muted" style="font-size:0.71rem;">${esc(b.cardSlot)} · ${esc(b.weightShort)}</div>
+                        </td>
+                        <td class="mono"><strong>${esc(c.resultSummary)}</strong></td>
+                        <td class="mono">${esc(c.pickFighter.code)} (${fmtPct(c.pickProb)})</td>
+                        <td class="mono">${c.isValuePlay ? `<strong class="text-teal">${esc(c.bestFighter.code)} ${fmtSignedEdge(c.bestEdge)}</strong>` : '<span class="text-muted">—</span>'}</td>
+                        <td class="text-right mono text-muted">—</td>
+                        <td><span class="badge badge--muted">VOID</span></td>
+                        <td class="text-right"><button type="button" class="btn-ghost" data-open-bout="${esc(b.id)}">Tape ↗</button></td>
+                      </tr>
+                    `;
+                  }
                   const trackedPnl = c.isValuePlay ? c.simPnlValue : c.simPnlPick;
                   const trackedHit = c.isValuePlay ? c.valueWon : c.pickWon;
                   return `
@@ -1796,7 +1827,7 @@
     root.innerHTML = `
       <div class="view-header">
         <div>
-          <div class="view-eyebrow">GENIE CAGE · PROPRIETARY QUANT ENGINE</div>
+          <div class="view-eyebrow">GENIE LABS · PROPRIETARY QUANT ENGINE</div>
           <h1 class="view-title">GENIE CAGE MODEL SPEC</h1>
           <p class="view-desc">Methodology overview for <strong>Genie Cage</strong> — our proprietary Pro MMA fair-value pricing engine currently in active Alpha development.</p>
         </div>
@@ -1806,9 +1837,9 @@
       <div class="spec-grid">
         <article class="spec-card">
           <span class="spec-step">01 · PROPRIETARY ENGINE</span>
-          <h3>GENIE CAGE · UFC Model</h3>
-          <p><strong>UFC Model</strong> is Genie Cage's proprietary quantitative MMA pricing engine. Built specifically for UFC bout dynamics, 3- and 5-round pacing, and division-adjusted striking and grappling profiles, it outputs win probabilities, finish paths, and expected fight duration.</p>
-          <div class="spec-formula">Engine: Genie Cage Proprietary Quantitative MMA Pricing (Alpha)</div>
+          <h3>GENIE LABS → GENIE CAGE → UFC Model</h3>
+          <p><strong>UFC Model</strong> is a proprietary quantitative MMA pricing engine developed by <strong>Genie Labs</strong>. Built specifically for UFC bout dynamics, 3- and 5-round pacing, and division-adjusted striking and grappling profiles, it outputs win probabilities, finish paths, and expected fight duration.</p>
+          <div class="spec-formula">Engine: Genie Labs Proprietary Quantitative MMA Pricing (Alpha)</div>
         </article>
 
         <article class="spec-card">
@@ -1840,7 +1871,7 @@
         </div>
         <div style="padding:18px;">
           <p style="margin:0;font-size:0.86rem;color:var(--text-secondary);line-height:1.6;">
-            <strong>Genie Cage</strong> is currently in an early <strong>Alpha</strong> research phase as we refine weekly fight-card ingestion, live exchange orderbook comparisons, and post-fight grading workflows. All projections, edge estimates, and simulated ledger figures are experimental and published strictly for informational and research purposes — not financial or wagering advice.
+            <strong>Genie Cage</strong> is currently in an early <strong>Alpha</strong> research phase as Genie Labs refines weekly fight-card ingestion, live exchange orderbook comparisons, and post-fight grading workflows. All projections, edge estimates, and simulated ledger figures are experimental and published strictly for informational and research purposes — not financial or wagering advice.
           </p>
         </div>
       </div>

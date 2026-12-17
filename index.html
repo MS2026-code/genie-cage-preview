@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- GENIE:META_START -->
   <title>GENIE CAGE — UFC 335: Oliveira vs. Lopes</title>
-  <meta name="description" content="Rub the lamp to unveil GENIE CAGE's locked UFC 335: Oliveira vs. Lopes fair-value fight picks and live market edges." />
-  <meta name="theme-color" content="#070C0D" />
-  <meta property="og:type" content="website" />
+  <meta name="description" content="Rub the lamp to unveil GENIE CAGE&#39;s UFC 335: Oliveira vs. Lopes fair-value fight picks and live market edges." />
   <meta property="og:title" content="GENIE CAGE — UFC 335: Oliveira vs. Lopes" />
   <meta property="og:description" content="Rotate the Genie Lamp in space and double-click to unveil UFC 335 fair-value fight picks." />
-  <meta property="og:image" content="https://ms2026-code.github.io/genie-cage-preview/assets/genie-lamp-hero.jpg" />
-  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="GENIE CAGE — UFC 335: Oliveira vs. Lopes" />
   <meta name="twitter:description" content="Rotate the Genie Lamp in space and double-click to unveil UFC 335 fair-value fight picks." />
+  <!-- GENIE:META_END -->
+  <meta name="theme-color" content="#070C0D" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://ms2026-code.github.io/genie-cage-preview/assets/genie-lamp-hero.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://ms2026-code.github.io/genie-cage-preview/assets/genie-lamp-hero.jpg" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="lamp-portal.css" />
@@ -20,7 +22,7 @@
 <body>
   <!-- Full-Screen 3D Cosmic Genie Lamp Portal (Friends Weekend Beta) -->
   <section class="lamp-portal" id="lamp-portal" data-lamp-theme="cosmic" aria-label="Genie Cage 3D Lamp Intro">
-    <canvas id="lamp-gl-canvas" class="lamp-gl-canvas" aria-label="Interactive 3D Genie Lamp — drag to rotate on all axes, double-click to reveal UFC 335 picks"></canvas>
+    <canvas id="lamp-gl-canvas" class="lamp-gl-canvas" aria-label="Interactive 3D Genie Lamp — drag to rotate on all axes, double-click to reveal picks"></canvas>
     <div id="lamp-fallback" class="lamp-fallback" hidden>
       <img src="assets/genie-lamp-hero.jpg" alt="Hyperrealistic antique brass Persian astrolabe Genie Lamp floating in cosmic space" />
     </div>
@@ -47,7 +49,7 @@
         </div>
 
         <div class="lamp-top-actions">
-          <span class="lamp-event-tag">UFC 335 · DEC 12</span>
+          <span class="lamp-event-tag" id="lamp-event-tag">UFC 335 · DEC 12 · FINAL</span>
           <button type="button" id="lamp-skip-btn" class="lamp-skip-btn">Skip</button>
         </div>
       </div>
@@ -58,8 +60,8 @@
           <button type="button" class="lamp-theme-btn" data-theme-id="forge" role="tab" aria-selected="false">Octagon Forge</button>
           <button type="button" class="lamp-theme-btn" data-theme-id="lunar" role="tab" aria-selected="false">Lunar Marble</button>
         </div>
-        <p class="lamp-event-headline">UFC 335 <strong>Oliveira vs. Lopes</strong></p>
-        <button type="button" id="lamp-cta-pill" class="lamp-cta-pill" aria-label="Double-click the lamp or click here to reveal UFC 335 picks">
+        <p class="lamp-event-headline" id="lamp-event-headline">UFC 335 <strong>Oliveira vs. Lopes</strong></p>
+        <button type="button" id="lamp-cta-pill" class="lamp-cta-pill" aria-label="Double-click the lamp or click here to reveal picks">
           <span class="lamp-cta-cue">Drag to Rotate 360°</span>
           <span class="lamp-cta-sep" aria-hidden="true"></span>
           <span class="lamp-cta-cue"><em>Double-Tap Lamp</em> to Reveal Picks</span>
@@ -169,7 +171,7 @@
       </section>
 
       <!-- Full-Width Horizontal Fight Matchup Strips -->
-      <section class="fight-slate" id="fight-slate" aria-label="UFC 335 Fight Matchups"></section>
+      <section class="fight-slate" id="fight-slate" aria-label="UFC Fight Matchups"></section>
     </section>
 
     <!-- VIEW 2: STRATEGY LEDGER -->
@@ -188,7 +190,7 @@
       <div class="footer-left">
         <span class="footer-brand">GENIE CAGE</span>
         <span class="footer-sep">·</span>
-        <span>Independent analytics by Genie Cage · Not affiliated with or endorsed by the UFC.</span>
+        <span>Independent analytics by Genie Labs · Not affiliated with or endorsed by the UFC.</span>
       </div>
       <div class="footer-right" id="footer-meta"></div>
     </div>

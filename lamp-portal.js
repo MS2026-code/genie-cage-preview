@@ -115,8 +115,93 @@
   const soundBtn = document.getElementById('lamp-sound-btn');
   const replayBtn = document.getElementById('lamp-replay-btn');
   const themeSwitcherEl = document.getElementById('lamp-theme-switcher');
+  const eventTagEl = document.getElementById('lamp-event-tag');
+  const eventHeadlineEl = document.getElementById('lamp-event-headline');
+  const fightSlateEl = document.getElementById('fight-slate');
 
   if (!portalEl || !glCanvas || !smokeCanvas) return;
+
+  function formatLampEventDate(ev) {
+    const rawDate = ev?.date ? String(ev.date).trim() : '';
+    if (rawDate) {
+      const normalized = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? `${rawDate}T12:00:00Z` : rawDate;
+      const dt = new Date(normalized);
+      if (!Number.isNaN(dt.getTime())) {
+        return dt
+          .toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'America/New_York',
+          })
+          .toUpperCase();
+      }
+    }
+    const rawRange = ev?.dateRange ? String(ev.dateRange).trim() : '';
+    if (rawRange) {
+      const match = rawRange.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}\b/i);
+      if (match) {
+        const dayMatch = match[0].match(/\d{1,2}/);
+        return `${match[1].slice(0, 3).toUpperCase()} ${dayMatch ? dayMatch[0] : ''}`.trim();
+      }
+      const head = rawRange.split('·')[0].replace(/,\s*\d{4}/, '').trim();
+      if (head && !/^tba$/i.test(head)) return head.toUpperCase();
+    }
+    return '';
+  }
+
+  function hydrateLampEventHud() {
+    const events = window.GENIE_CAGE_DATA?.events || [];
+    if (!Array.isArray(events) || events.length === 0) return;
+
+    const ev = events.find((e) => e && e.status !== 'completed') || events[0];
+    if (!ev || typeof ev !== 'object') return;
+
+    const shortTitle = String(ev.shortTitle || 'UFC').trim();
+    const evName = String(ev.name || ev.label || shortTitle || 'UFC').trim();
+    const datePart = formatLampEventDate(ev);
+    const tagParts = [shortTitle.toUpperCase()];
+    if (datePart) tagParts.push(datePart);
+    if (ev.status === 'completed') tagParts.push('FINAL');
+
+    if (eventTagEl) {
+      eventTagEl.textContent = tagParts.join(' · ');
+    }
+
+    if (eventHeadlineEl) {
+      const colonIdx = evName.indexOf(':');
+      if (colonIdx > 0) {
+        const prefix = evName.slice(0, colonIdx).trim();
+        const matchup = evName.slice(colonIdx + 1).trim();
+        if (prefix && matchup) {
+          eventHeadlineEl.textContent = `${prefix} `;
+          const strongEl = document.createElement('strong');
+          strongEl.textContent = matchup;
+          eventHeadlineEl.appendChild(strongEl);
+        } else {
+          eventHeadlineEl.textContent = evName;
+        }
+      } else {
+        eventHeadlineEl.textContent = evName;
+      }
+    }
+
+    document.title = `GENIE CAGE — ${evName}`;
+    glCanvas.setAttribute(
+      'aria-label',
+      `Interactive 3D Genie Lamp — drag to rotate on all axes, double-click to reveal ${shortTitle} picks`
+    );
+    if (ctaPill) {
+      ctaPill.setAttribute(
+        'aria-label',
+        `Double-click the lamp or click here to reveal ${shortTitle} picks`
+      );
+    }
+    if (fightSlateEl) {
+      fightSlateEl.setAttribute('aria-label', `${shortTitle} Fight Matchups`);
+    }
+  }
+
+  hydrateLampEventHud();
 
   portalEl.setAttribute('data-lamp-theme', currentThemeId);
   if (themeSwitcherEl && lockThemeUi) {
